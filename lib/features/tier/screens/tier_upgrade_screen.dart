@@ -4,8 +4,8 @@
 //
 //   ✓ 3 cards: Free / Plus / Pro (Plus con ribbon RECOMENDADO)
 //   ✓ Detecta tier actual → muestra "PLAN ACTUAL"
-//   ✓ COBRO REAL (jul 2026): _handleUpgrade → WebView tokeniza (OpenPay.js) →
-//     crear-suscripcion → aplicar_suscripcion → refresca TierService
+//   ✓ LANZAMIENTO (dic 2026): niveles GRATIS. _handleUpgrade → activar-tier (sin cobro)
+//     → fija profiles.tier → refresca TierService. (Cobro real = Fase 2 vía IAP/Play Billing)
 //
 // =============================================================================
 
@@ -14,7 +14,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/progana_theme.dart';
 import '../../../core/services/tier_service.dart';
-import 'openpay_tokenize_screen.dart';
 
 class TierUpgradeScreen extends StatefulWidget {
   const TierUpgradeScreen({super.key});
@@ -65,40 +64,27 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
   // ===========================================================================
 
   Future<void> _handleUpgrade(String targetTier) async {
-    if (targetTier == 'free') return; // free no tiene pago
-
-    // 1. Tokenizar la tarjeta en el WebView (la tarjeta nunca toca el backend)
-    final tok = await Navigator.of(context).push<OpenpayToken>(
-      MaterialPageRoute(builder: (_) => const OpenpayTokenizeScreen()),
-    );
-    if (tok == null) return; // el usuario canceló
-
-    if (!mounted) return;
+    // Lanzamiento: activar el nivel GRATIS (sin cobro). Fija profiles.tier en el
+    // backend para que el gate de Predict (server-side) tambien lo reconozca.
     setState(() => _procesando = true);
-
-    // 2. Crear la suscripción vía Edge Function
     try {
       final res = await Supabase.instance.client.functions.invoke(
-        'crear-suscripcion',
-        body: {
-          'plan': targetTier,
-          'token': tok.token,
-          'device_session_id': tok.deviceSessionId,
-        },
+        'activar-tier',
+        body: {'plan': targetTier},
       );
       final data = res.data is Map ? res.data as Map : const {};
       if (!mounted) return;
 
       if (res.status == 200 && data['ok'] == true) {
-        await TierService.instance.cargar(force: true); // refresca el tier
+        await TierService.instance.cargar(force: true);
         setState(() {
           _tierActual = (data['tier'] as String?) ?? targetTier;
           _procesando = false;
         });
-        _snack('¡Listo! Ahora eres ${_tierActual.toUpperCase()}.');
+        _snack('¡Listo! Ahora tienes acceso ${_tierActual.toUpperCase()}.');
       } else {
         setState(() => _procesando = false);
-        _snack('${data['error'] ?? 'No se pudo procesar la suscripción'}');
+        _snack('${data['error'] ?? 'No se pudo activar el plan'}');
       }
     } catch (e) {
       if (!mounted) return;
@@ -309,7 +295,7 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          _buildPrice(currency: '\$', amount: '0', period: '/ mes'),
+          _buildLaunchFree(ProganaColors.creamDim),
           const SizedBox(height: 14),
           _buildFeature('Predicción L / E / V', isGold: false),
           _buildFeature('Ranking público del Mundial', isGold: false),
@@ -361,7 +347,7 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              _buildPrice(currency: '\$', amount: '25', period: 'MXN / mes'),
+              _buildLaunchFree(ProganaColors.emerald),
               const SizedBox(height: 14),
               _buildFeature('Marcador exacto (3 pts)', isGold: false),
               _buildFeature('Predicción goleador (+1 pt)', isGold: false),
@@ -370,7 +356,7 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
               _buildFeature('Predict libre: cualquier partido', isGold: false),
               const SizedBox(height: 14),
               _buildTierButton(
-                label: isActual ? 'PLAN ACTUAL' : 'SUBIR A PLUS',
+                label: isActual ? 'PLAN ACTUAL' : 'ACTIVAR PLUS',
                 isActual: isActual,
                 type: TierBtnType.plus,
                 onTap: isActual ? null : () => _handleUpgrade('plus'),
@@ -443,7 +429,7 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          _buildPrice(currency: '\$', amount: '49.99', period: 'MXN / mes'),
+          _buildLaunchFree(ProganaColors.gold),
           const SizedBox(height: 14),
           _buildFeature('Todo lo de Plus', isGold: false),
           _buildFeature('CREAR quinielas privadas', isGold: true, icon: '★'),
@@ -454,7 +440,7 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
           _buildFeature('Badge Pro distintivo', isGold: true, icon: '★'),
           const SizedBox(height: 14),
           _buildTierButton(
-            label: isActual ? 'PLAN ACTUAL' : 'SUBIR A PRO',
+            label: isActual ? 'PLAN ACTUAL' : 'ACTIVAR PRO',
             isActual: isActual,
             type: TierBtnType.pro,
             onTap: isActual ? null : () => _handleUpgrade('pro'),
@@ -467,6 +453,17 @@ class _TierUpgradeScreenState extends State<TierUpgradeScreen> {
   // ===========================================================================
   // SHARED WIDGETS
   // ===========================================================================
+
+  Widget _buildLaunchFree(Color color) {
+    return Text(
+      'Gratis en el lanzamiento',
+      style: GoogleFonts.outfit(
+        color: color,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
 
   Widget _buildPrice({
     required String currency,
