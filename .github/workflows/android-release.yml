@@ -1,0 +1,68 @@
+name: Android Release (AAB firmado)
+
+# Compila el App Bundle (.aab) de release FIRMADO con el keystore propio y lo
+# publica como artefacto para descargar y subir a Google Play.
+# Secrets (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64   -> el .jks en base64 (base64 -w0 keystore.jks)
+#   ANDROID_KEYSTORE_PASSWORD -> storePassword (de tu android/key.properties)
+#   ANDROID_KEY_ALIAS         -> keyAlias
+#   ANDROID_KEY_PASSWORD      -> keyPassword
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  release-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Verificar secrets (sin exponer valores)
+        run: |
+          err=0
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "FALTA secret: $v"; err=1; else echo "OK (len>0): $v"; fi
+          done
+          exit $err
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Keystore + key.properties desde secrets
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
+          # storeFile es relativo al modulo android/app (asi lo resuelve file() en Gradle)
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+          echo "key.properties creado; keystore: $(wc -c < android/app/upload-keystore.jks) bytes"
+
+      - name: Build AAB release
+        run: flutter build appbundle --release
+
+      - name: Subir AAB como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: progana-aab-build-${{ github.run_number }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
