@@ -499,4 +499,19 @@ class QuinielaLigaRepository {
       throw Exception('Error inesperado al cargar quinielas: $e');
     }
   }
+
+  /// Elimina una quiniela CONCLUIDA (finalizada o cancelada) del promotor.
+  /// El RPC `eliminar_quiniela_liga` (SECURITY DEFINER) valida que quien llama
+  /// sea el promotor y que el estado sea terminal; la cascada de la BD borra
+  /// participaciones, predicciones y partidos de la quiniela.
+  Future<void> eliminarQuiniela(int quinielaId) async {
+    try {
+      await _supabase.rpc('eliminar_quiniela_liga',
+          params: {'p_quiniela_id': quinielaId});
+    } on PostgrestException catch (e) {
+      throw Exception('No se pudo eliminar: ${e.message}');
+    } catch (e) {
+      throw Exception('Error inesperado al eliminar: $e');
+    }
+  }
 }

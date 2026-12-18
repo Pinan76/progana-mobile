@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/progana_theme.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/biometric_service.dart';
 import '../auth/screens/login_screen.dart';
+import '../home/screens/home_screen.dart';
 
 /// Splash Screen — PROGANA Fantasy
 ///
@@ -54,14 +57,34 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) _trophyController.forward();
     });
 
-    // Auto-navigate al Login después del Splash (comportamiento original)
-    Future.delayed(AppConstants.splashDuration, () {
-      if (mounted) {
+    // Post-splash: decidir destino.
+    // Si hay sesión guardada Y el usuario activó biométrico → pedir Face ID/
+    // huella y entrar directo a Home. En cualquier otro caso → Login (igual
+    // que el comportamiento original).
+    Future.delayed(AppConstants.splashDuration, _decidirDestino);
+  }
+
+  Future<void> _decidirDestino() async {
+    if (!mounted) return;
+    final session = Supabase.instance.client.auth.currentSession;
+
+    if (session != null && await BiometricService.instance.estaActivado()) {
+      final ok = await BiometricService.instance
+          .autenticar('Desbloquea PROGANA Fantasy');
+      if (!mounted) return;
+      if (ok) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
         );
+        return;
       }
-    });
+      // Si falla o se cancela, cae al login con contraseña.
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
   }
 
   @override

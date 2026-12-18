@@ -61,6 +61,52 @@ class _MisQuinielasLigaScreenState extends State<MisQuinielasLigaScreen> {
     if (mounted) _cargar(); // refrescar al volver
   }
 
+  Future<void> _confirmarEliminar(QuinielaLiga q) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ProganaColors.midnight2,
+        title: const Text('Eliminar quiniela'),
+        content: Text(
+          '¿Eliminar "${q.nombre}"?\n\n'
+          'Se borrará permanentemente junto con sus participaciones y '
+          'predicciones. Esta acción no se puede deshacer.',
+          style: ProganaTextStyles.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style:
+                TextButton.styleFrom(foregroundColor: ProganaColors.crimson),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+
+    try {
+      await _repo.eliminarQuiniela(q.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Quiniela eliminada')),
+      );
+      _cargar();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: ProganaColors.crimson,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -134,11 +180,24 @@ class _MisQuinielasLigaScreenState extends State<MisQuinielasLigaScreen> {
               ),
             ),
             _pillEstado(q.estado),
+            if (_esConcluida(q.estado)) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.delete_outline,
+                    color: ProganaColors.crimson, size: 22),
+                tooltip: 'Eliminar quiniela concluida',
+                onPressed: () => _confirmarEliminar(q),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  /// Solo las quinielas en estado terminal se pueden eliminar.
+  bool _esConcluida(String estado) =>
+      estado == 'finalizada' || estado == 'cancelada';
 
   Widget _pillEstado(String estado) {
     Color c;

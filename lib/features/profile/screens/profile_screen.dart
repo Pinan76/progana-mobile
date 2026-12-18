@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/progana_theme.dart';
+import '../../../core/services/biometric_service.dart';
 import '../widgets/eliminar_cuenta.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -36,6 +37,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _userTier = 'FREE';
   bool _isLoading = true;
 
+  // Acceso biométrico (opt-in)
+  bool _bioDisponible = false;
+  bool _bioActivado = false;
+
   // Stats del Mundial ocultas (revivir/reemplazar por stats de Ligas)
   final bool _mostrarStatsMundial = false;
 
@@ -52,6 +57,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    _cargarBiometrico();
+  }
+
+  Future<void> _cargarBiometrico() async {
+    final disp = await BiometricService.instance.disponible();
+    final act = await BiometricService.instance.estaActivado();
+    if (!mounted) return;
+    setState(() {
+      _bioDisponible = disp;
+      _bioActivado = act;
+    });
+  }
+
+  Future<void> _toggleBiometrico(bool valor) async {
+    if (valor) {
+      // Al ACTIVAR: confirmar con una verificación biométrica real.
+      final ok = await BiometricService.instance
+          .autenticar('Confirma para activar el acceso biométrico');
+      if (!ok) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo verificar la biometría')),
+        );
+        return; // deja el switch apagado
+      }
+    }
+    await BiometricService.instance.setActivado(valor);
+    if (!mounted) return;
+    setState(() => _bioActivado = valor);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(valor
+            ? 'Acceso biométrico activado'
+            : 'Acceso biométrico desactivado'),
+      ),
+    );
+  }
+
+  Widget _buildBiometricToggle() {
+    if (!_bioDisponible) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: ProganaColors.gold.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: SwitchListTile(
+          value: _bioActivado,
+          onChanged: _toggleBiometrico,
+          activeColor: ProganaColors.gold,
+          secondary:
+              const Icon(Icons.fingerprint, color: ProganaColors.gold),
+          title: Text(
+            'Entrar con Face ID / huella',
+            style: GoogleFonts.archivoBlack(
+              color: ProganaColors.cream,
+              fontSize: 13,
+            ),
+          ),
+          subtitle: Text(
+            'Desbloquea la app sin escribir tu contraseña',
+            style: ProganaTextStyles.labelMedium,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadProfile() async {
@@ -205,6 +277,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildPlaceholderDisclaimer(),
                   const SizedBox(height: 24),
                 ],
+                _buildBiometricToggle(),
+                const SizedBox(height: 12),
                 _buildLogoutButton(),
                 const SizedBox(height: 12),
                 _buildDeleteAccountButton(),

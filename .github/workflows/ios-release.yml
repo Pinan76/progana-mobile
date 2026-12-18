@@ -46,6 +46,8 @@ jobs:
             || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string PROGANA Fantasy" "$PL"
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PL" 2>/dev/null \
             || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Usa Face ID para entrar a PROGANA Fantasy'" "$PL" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription 'Usa Face ID para entrar a PROGANA Fantasy'" "$PL"
       - name: Preparar proyecto (xcconfig + pods)
         run: flutter build ios --release --no-codesign
       - name: Guardar la API Key como archivo .p8

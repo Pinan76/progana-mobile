@@ -35,7 +35,7 @@ android {
 
     defaultConfig {
         applicationId = "mx.progana.progana_app"
-        minSdk = flutter.minSdkVersion
+        minSdk = 23 // local_auth (BiometricPrompt) requiere Android 6+ (API 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
