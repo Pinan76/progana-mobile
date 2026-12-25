@@ -7,12 +7,12 @@ name: Loader Clubes (Motor 2)
 #
 # - Dispatch manual: por defecto DRY-RUN (verifica IDs sin escribir). Para cargar
 #   de verdad, correrlo con dry_run = false.
-# - Schedule: refresco real cada 6 h (idempotente; si API-Football da 429 el
+# - Schedule: refresco real cada 12 h (idempotente; si API-Football da 429 el
 #   script continúa con las demás ligas y el siguiente ciclo las alcanza).
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "0 */12 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
