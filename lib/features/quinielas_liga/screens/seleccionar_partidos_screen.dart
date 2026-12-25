@@ -9,12 +9,14 @@ class SeleccionarPartidosScreen extends StatefulWidget {
   final String nombre;
   final String? descripcion;
   final int capacidad;
+  final double monto;
 
   const SeleccionarPartidosScreen({
     super.key,
     required this.nombre,
     required this.descripcion,
     required this.capacidad,
+    required this.monto,
   });
 
   @override
@@ -108,6 +110,7 @@ class _SeleccionarPartidosScreenState extends State<SeleccionarPartidosScreen> {
         nombre: widget.nombre,
         descripcion: widget.descripcion,
         capacidad: widget.capacidad,
+        monto: widget.monto,
         partidoIds: _seleccionados.map((p) => p.id).toList(),
       );
       if (!mounted) return;

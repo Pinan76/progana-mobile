@@ -209,11 +209,16 @@ class QuinielaLigaRepository {
   // COMANDOS
   // ===========================================================================
 
+  /// Crea la quiniela de liga.
+  ///
+  /// [monto] lo define el promotor (libre, >= 0). Si es null, el RPC usa su
+  /// valor por defecto (capacidad * precioPorParticipante) por compatibilidad.
   Future<QuinielaLiga> crearQuinielaConPartidos({
     required String nombre,
     String? descripcion,
     required int capacidad,
     required List<int> partidoIds,
+    double? monto,
   }) async {
     final user = _supabase.auth.currentUser;
     if (user == null) {
@@ -225,6 +230,7 @@ class QuinielaLigaRepository {
         'p_descripcion': descripcion?.trim(),
         'p_capacidad': capacidad,
         'p_partido_ids': partidoIds,
+        if (monto != null) 'p_monto': monto,
       });
       final map = response is List
           ? (response.first as Map<String, dynamic>)
