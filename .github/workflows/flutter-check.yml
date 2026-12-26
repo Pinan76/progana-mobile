@@ -1,0 +1,45 @@
+name: Flutter Check (analyze + APK debug)
+
+# Verifica que el código compila/corre (analyze + build) y produce un APK debug
+# instalable para probar el flujo real en un teléfono Android.
+# Ligero: runner Ubuntu, sin firmas. Dispara en push a la rama o manual.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/monto-libre-promotor
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Dependencias
+        run: flutter pub get
+
+      # No-fatal: muestra issues (incluye preexistentes) sin bloquear el build.
+      - name: Analyze
+        run: flutter analyze || true
+
+      # Gate real de "compila/corre": si falla, el cambio no compila.
+      - name: Build APK debug
+        run: flutter build apk --debug
+
+      - name: Subir APK debug
+        uses: actions/upload-artifact@v4
+        with:
+          name: progana-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn
