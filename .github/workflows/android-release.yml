@@ -56,13 +56,25 @@ jobs:
           EOF
           echo "key.properties creado; keystore: $(wc -c < android/app/upload-keystore.jks) bytes"
 
+      - name: Leer versión del pubspec
+        id: ver
+        run: |
+          # version: 1.0.0+6  ->  full=1.0.0+6 ; safe=1.0.0-6 (+ no es válido en nombre de artefacto)
+          FULL=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//' | tr -d '[:space:]')
+          SAFE=$(echo "$FULL" | tr '+' '-')
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "safe=$SAFE" >> "$GITHUB_OUTPUT"
+          echo "Versión detectada: $FULL (nombre artefacto: progana-aab-$SAFE)"
+
       - name: Build AAB release
         run: flutter build appbundle --release
 
       - name: Subir AAB como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: progana-aab-build-${{ github.run_number }}
+          # Nombre según la versión real del pubspec (p. ej. progana-aab-1.0.0-6),
+          # con el número de corrida al final para no colisionar entre builds.
+          name: progana-aab-${{ steps.ver.outputs.safe }}-run${{ github.run_number }}
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
